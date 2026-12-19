@@ -15,6 +15,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.OverlaySettings
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
@@ -24,10 +25,11 @@ import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.Crop
 import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.OverlayEffect
-import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SingleColorLut
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
@@ -92,7 +94,8 @@ class ExportManager(
         val bitrate = job.getInt("bitrate")
 
         // 1. Video track (clips one after another).
-        val videoSequence = EditedMediaItemSequence.Builder(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
+        val videoSequence = EditedMediaItemSequence.Builder(emptyList<EditedMediaItem>())
+            .experimentalSetForceAudioTrack(true)
         val videoClips = job.getJSONArray("videoClips")
         for (i in 0 until videoClips.length()) {
             videoSequence.addItem(buildVideoItem(videoClips.getJSONObject(i), width, height))
@@ -103,7 +106,7 @@ class ExportManager(
         val audioClips = job.getJSONArray("audioClips")
         for (i in 0 until audioClips.length()) {
             val a = audioClips.getJSONObject(i)
-            val seq = EditedMediaItemSequence.Builder(C.TRACK_TYPE_AUDIO)
+            val seq = EditedMediaItemSequence.Builder(emptyList<EditedMediaItem>())
             val gapUs = a.getLong("timelineStartMs") * 1000L
             if (gapUs > 0) seq.addGap(gapUs)
             seq.addItem(buildAudioItem(a))
@@ -230,11 +233,15 @@ class ExportManager(
         val volume = c.getDouble("volume").toFloat()
         if (volume != 1f) audio.add(volumeProcessor(volume))
 
-        val builder = EditedMediaItem.Builder(item)
-            .setEffects(Effects(audio, effects))
         val speed = c.getDouble("speed").toFloat()
-        if (speed != 1f) builder.setSpeed(constantSpeed(speed))
-        return builder.build()
+        if (speed != 1f) {
+            val change = Effects.createExperimentalSpeedChangingEffect(constantSpeed(speed))
+            audio.add(0, change.first)
+            effects.add(0, change.second)
+        }
+        return EditedMediaItem.Builder(item)
+            .setEffects(Effects(audio, effects))
+            .build()
     }
 
     private fun buildAudioItem(a: JSONObject): EditedMediaItem {
@@ -242,12 +249,15 @@ class ExportManager(
         val audio = ArrayList<AudioProcessor>()
         val volume = a.getDouble("volume").toFloat()
         if (volume != 1f) audio.add(volumeProcessor(volume))
-        val builder = EditedMediaItem.Builder(item)
+        val speed = a.getDouble("speed").toFloat()
+        if (speed != 1f) {
+            val change = Effects.createExperimentalSpeedChangingEffect(constantSpeed(speed))
+            audio.add(0, change.first)
+        }
+        return EditedMediaItem.Builder(item)
             .setRemoveVideo(true)
             .setEffects(Effects(audio, emptyList<Effect>()))
-        val speed = a.getDouble("speed").toFloat()
-        if (speed != 1f) builder.setSpeed(constantSpeed(speed))
-        return builder.build()
+            .build()
     }
 
     private fun mediaItem(path: String, startMs: Long, endMs: Long): MediaItem {
@@ -302,8 +312,8 @@ class ExportManager(
     // ---- Text -----------------------------------------------------------
 
     /** Each text is a full-frame transparent PNG drawn by Flutter. */
-    private fun buildTextOverlays(texts: JSONArray): List<BitmapOverlay> {
-        val list = ArrayList<BitmapOverlay>()
+    private fun buildTextOverlays(texts: JSONArray): List<TextureOverlay> {
+        val list = ArrayList<TextureOverlay>()
         for (i in 0 until texts.length()) {
             val t = texts.getJSONObject(i)
             val bmp = BitmapFactory.decodeFile(t.getString("png")) ?: continue
@@ -327,7 +337,7 @@ class ExportManager(
         override fun getBitmap(presentationTimeUs: Long): Bitmap = bitmap
 
         override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
-            val b = OverlaySettings.Builder()
+            val b = StaticOverlaySettings.Builder()
             if (presentationTimeUs < startUs || presentationTimeUs >= endUs) {
                 return b.setAlphaScale(0f).build()
             }
