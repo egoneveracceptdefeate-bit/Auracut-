@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:video_player/video_player.dart';
 
+import 'editor_controller.dart';
 import 'preview_player.dart';
+import 'video_surface.dart';
 
 /// Full-screen landscape preview. Tap anywhere to play or pause.
 class FullscreenPreview extends StatefulWidget {
-  const FullscreenPreview({super.key, required this.player});
+  const FullscreenPreview(
+      {super.key, required this.player, required this.editor});
 
   final PreviewPlayer player;
+  final EditorController editor;
 
   @override
   State<FullscreenPreview> createState() => _FullscreenPreviewState();
@@ -43,18 +46,14 @@ class _FullscreenPreviewState extends State<FullscreenPreview> {
               behavior: HitTestBehavior.opaque,
               onTap: widget.player.togglePlay,
               child: AnimatedBuilder(
-                animation: widget.player,
+                animation: Listenable.merge([widget.player, widget.editor]),
                 builder: (_, __) {
-                  final c = widget.player.controller;
-                  if (c == null || !c.value.isInitialized) {
+                  final surface =
+                      buildPreviewSurface(widget.editor, widget.player);
+                  if (surface == null) {
                     return const Center(child: CircularProgressIndicator());
                   }
-                  return Center(
-                    child: AspectRatio(
-                      aspectRatio: c.value.aspectRatio,
-                      child: VideoPlayer(c),
-                    ),
-                  );
+                  return Center(child: surface);
                 },
               ),
             ),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:video_player/video_player.dart';
 
 import '../../core/models/timeline.dart';
 import '../../core/theme.dart';
@@ -8,9 +7,12 @@ import '../../data/projects_controller.dart';
 import 'editor_controller.dart';
 import 'fullscreen_preview.dart';
 import 'media_bin_sheet.dart';
+import 'look_sheets.dart';
 import 'media_importer.dart';
 import 'preview_player.dart';
+import 'text_sheet.dart';
 import 'timeline_view.dart';
+import 'video_surface.dart';
 
 class EditorScreen extends StatefulWidget {
   const EditorScreen({super.key, required this.projectId});
@@ -121,9 +123,14 @@ class _EditorScreenState extends State<EditorScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              Expanded(child: _PreviewPanel(player: _player, onImport: () => _import(_importer.pickVideos, place: true), importing: _importing)),
-              _TransportBar(player: _player),
-              TimelineView(editor: _editor, player: _player),
+              Expanded(child: _PreviewPanel(editor: _editor, player: _player, onImport: () => _import(_importer.pickVideos, place: true), importing: _importing)),
+              _TransportBar(player: _player, editor: _editor),
+              TimelineView(
+                editor: _editor,
+                player: _player,
+                onEditText: (t) => showTextSheet(context, _editor,
+                    existing: t, playheadMs: _player.playheadMs),
+              ),
               _ToolBar(
                 editor: _editor,
                 player: _player,
@@ -140,9 +147,14 @@ class _EditorScreenState extends State<EditorScreen> {
 }
 
 class _PreviewPanel extends StatelessWidget {
-  const _PreviewPanel(
-      {required this.player, required this.onImport, required this.importing});
+  const _PreviewPanel({
+    required this.editor,
+    required this.player,
+    required this.onImport,
+    required this.importing,
+  });
 
+  final EditorController editor;
   final PreviewPlayer player;
   final VoidCallback onImport;
   final bool importing;
@@ -158,7 +170,7 @@ class _PreviewPanel extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: AnimatedBuilder(
-        animation: player,
+        animation: Listenable.merge([player, editor]),
         builder: (context, _) {
           if (importing) {
             return const Center(child: CircularProgressIndicator());
@@ -184,16 +196,11 @@ class _PreviewPanel extends StatelessWidget {
           if (player.error != null) {
             return Center(child: Text(player.error!));
           }
-          final c = player.controller;
-          if (c == null || !c.value.isInitialized) {
+          final surface = buildPreviewSurface(editor, player);
+          if (surface == null) {
             return const Center(child: CircularProgressIndicator());
           }
-          return Center(
-            child: AspectRatio(
-              aspectRatio: c.value.aspectRatio,
-              child: VideoPlayer(c),
-            ),
-          );
+          return Center(child: surface);
         },
       ),
     );
@@ -201,9 +208,10 @@ class _PreviewPanel extends StatelessWidget {
 }
 
 class _TransportBar extends StatelessWidget {
-  const _TransportBar({required this.player});
+  const _TransportBar({required this.player, required this.editor});
 
   final PreviewPlayer player;
+  final EditorController editor;
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +249,8 @@ class _TransportBar extends StatelessWidget {
               icon: const Icon(Icons.fullscreen),
               onPressed: enabled
                   ? () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => FullscreenPreview(player: player)))
+                      builder: (_) =>
+                      FullscreenPreview(player: player, editor: editor)))
                   : null,
             ),
           ],
@@ -272,6 +281,7 @@ class _ToolBar extends StatelessWidget {
       animation: editor,
       builder: (context, _) {
         final hasSel = editor.selectedClip != null;
+        final hasVideo = editor.timeline.videoClips.isNotEmpty;
         final hasClips = editor.timeline.videoClips.isNotEmpty ||
             editor.timeline.audioClips.isNotEmpty;
         return Container(
@@ -286,6 +296,9 @@ class _ToolBar extends StatelessWidget {
             children: [
               _ToolButton(Icons.video_call_outlined, 'Add video', onAddVideo),
               _ToolButton(Icons.library_music_outlined, 'Add audio', onAddAudio),
+              _ToolButton(Icons.text_fields, 'Text', () {
+                showTextSheet(context, editor, playheadMs: player.playheadMs);
+              }),
               _ToolButton(
                 Icons.content_cut,
                 'Split',
@@ -301,6 +314,16 @@ class _ToolBar extends StatelessWidget {
               _ToolButton(Icons.speed, 'Speed', hasSel ? () => _speed(context) : null),
               _ToolButton(Icons.volume_up_outlined, 'Volume',
                   hasSel ? () => _volume(context) : null),
+              _ToolButton(Icons.crop_rotate, 'Crop',
+                  hasVideo ? () => _withClip(context, showCropSheet) : null),
+              _ToolButton(Icons.rotate_90_degrees_cw_outlined, 'Rotate',
+                  hasVideo ? () => _withClip(context, (c, e, clip) => rotateClip(e, clip)) : null),
+              _ToolButton(Icons.flip, 'Flip',
+                  hasVideo ? () => _withClip(context, showFlipSheet) : null),
+              _ToolButton(Icons.tune, 'Adjust',
+                  hasVideo ? () => _withClip(context, showAdjustSheet) : null),
+              _ToolButton(Icons.auto_awesome_outlined, 'Filters',
+                  hasVideo ? () => _withClip(context, showFilterSheet) : null),
               _ToolButton(Icons.delete_outline, 'Delete',
                   hasSel ? editor.deleteSelected : null),
             ],
@@ -308,6 +331,16 @@ class _ToolBar extends StatelessWidget {
         );
       },
     );
+  }
+
+  void _withClip(BuildContext context,
+      void Function(BuildContext, EditorController, TrackClip) action) {
+    final clip = lookTarget(editor, player.playheadMs);
+    if (clip == null) {
+      toast('Add a video clip first.');
+      return;
+    }
+    action(context, editor, clip);
   }
 
   void _trim(BuildContext context) {

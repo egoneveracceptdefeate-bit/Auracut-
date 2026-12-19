@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/models/look.dart';
 import '../../core/models/timeline.dart';
 import '../../core/theme.dart';
 import 'editor_controller.dart';
@@ -9,10 +10,16 @@ import 'preview_player.dart';
 /// Tap to select a clip and move the playhead, long-press a video clip to drag
 /// it to a new position, use the zoom buttons to change the scale.
 class TimelineView extends StatefulWidget {
-  const TimelineView({super.key, required this.editor, required this.player});
+  const TimelineView({
+    super.key,
+    required this.editor,
+    required this.player,
+    required this.onEditText,
+  });
 
   final EditorController editor;
   final PreviewPlayer player;
+  final void Function(TextOverlay text) onEditText;
 
   @override
   State<TimelineView> createState() => _TimelineViewState();
@@ -23,6 +30,7 @@ class _TimelineViewState extends State<TimelineView> {
   static const double _rulerH = 24;
   static const double _videoH = 64;
   static const double _audioH = 44;
+  static const double _textH = 32;
 
   final _scroll = ScrollController();
   double _pps = 60; // pixels per second
@@ -67,10 +75,15 @@ class _TimelineViewState extends State<TimelineView> {
       animation: Listenable.merge([widget.editor, widget.player]),
       builder: (context, _) {
         final t = widget.editor.timeline;
-        final endMs = t.totalMs > t.audioEndMs ? t.totalMs : t.audioEndMs;
+        var endMs = t.totalMs > t.audioEndMs ? t.totalMs : t.audioEndMs;
+        for (final x in t.texts) {
+          if (x.endMs > endMs) endMs = x.endMs;
+        }
         final width = _x(endMs) + 140;
         final playX = _x(widget.player.playheadMs);
-        final trackH = _rulerH + _videoH + (t.audioClips.isEmpty ? 8 : _audioH + 8) + 8;
+        final audioRow = t.audioClips.isEmpty ? 0.0 : _audioH + 8;
+        final textRow = t.texts.isEmpty ? 0.0 : _textH + 8;
+        final trackH = _rulerH + _videoH + 8 + audioRow + textRow + 8;
 
         return Column(
           children: [
@@ -129,6 +142,14 @@ class _TimelineViewState extends State<TimelineView> {
                           width: width,
                           height: _audioH,
                           child: _audioTrack(t),
+                        ),
+                      if (t.texts.isNotEmpty)
+                        Positioned(
+                          left: 0,
+                          top: _rulerH + _videoH + 8 + audioRow,
+                          width: width,
+                          height: _textH,
+                          child: _textTrack(t),
                         ),
                       Positioned(
                         left: playX - 1,
@@ -196,6 +217,31 @@ class _TimelineViewState extends State<TimelineView> {
           ),
         );
       },
+    );
+  }
+
+  Widget _textTrack(Timeline t) {
+    return Stack(
+      children: [
+        for (final x in t.texts)
+          Positioned(
+            left: _x(x.startMs),
+            top: 0,
+            width: (x.durationMs * _pps / 1000).clamp(16.0, 100000.0),
+            height: _textH,
+            child: GestureDetector(
+              onTap: () => widget.onEditText(x),
+              child: _ClipBox(
+                width: double.infinity,
+                height: _textH,
+                selected: false,
+                color: const Color(0xFF4A2A55),
+                label: x.text,
+                icon: Icons.text_fields,
+              ),
+            ),
+          ),
+      ],
     );
   }
 

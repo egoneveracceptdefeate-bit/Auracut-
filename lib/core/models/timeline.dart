@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'look.dart';
+
 enum MediaKind { video, audio }
 
 /// A file imported into a project (copied into the project's media folder).
@@ -57,6 +59,7 @@ class TrackClip {
     this.speed = 1.0,
     this.volume = 1.0,
     this.startMs = 0,
+    this.look = VideoLook.none,
   });
 
   final String id;
@@ -69,6 +72,9 @@ class TrackClip {
   /// Position on the timeline (audio clips only).
   final int startMs;
 
+  /// Crop, rotation, flip and colour (video clips).
+  final VideoLook look;
+
   /// Length on the timeline, after applying speed.
   int get durationMs => ((sourceEndMs - sourceStartMs) / speed).round();
 
@@ -79,6 +85,7 @@ class TrackClip {
     double? speed,
     double? volume,
     int? startMs,
+    VideoLook? look,
   }) =>
       TrackClip(
         id: id ?? this.id,
@@ -88,6 +95,7 @@ class TrackClip {
         speed: speed ?? this.speed,
         volume: volume ?? this.volume,
         startMs: startMs ?? this.startMs,
+        look: look ?? this.look,
       );
 
   Map<String, dynamic> toJson() => {
@@ -98,6 +106,7 @@ class TrackClip {
         'speed': speed,
         'volume': volume,
         'startMs': startMs,
+        'look': look.toJson(),
       };
 
   factory TrackClip.fromJson(Map<String, dynamic> j) => TrackClip(
@@ -108,6 +117,9 @@ class TrackClip {
         speed: (j['speed'] as num?)?.toDouble() ?? 1.0,
         volume: (j['volume'] as num?)?.toDouble() ?? 1.0,
         startMs: (j['startMs'] as num?)?.toInt() ?? 0,
+        look: j['look'] is Map<String, dynamic>
+            ? VideoLook.fromJson(j['look'] as Map<String, dynamic>)
+            : VideoLook.none,
       );
 }
 
@@ -119,6 +131,7 @@ class Timeline {
     this.media = const [],
     this.videoClips = const [],
     this.audioClips = const [],
+    this.texts = const [],
   });
 
   static const empty = Timeline();
@@ -127,6 +140,7 @@ class Timeline {
   final List<MediaItem> media;
   final List<TrackClip> videoClips;
   final List<TrackClip> audioClips;
+  final List<TextOverlay> texts;
 
   int get totalMs => videoClips.fold(0, (s, c) => s + c.durationMs);
 
@@ -172,11 +186,13 @@ class Timeline {
     List<MediaItem>? media,
     List<TrackClip>? videoClips,
     List<TrackClip>? audioClips,
+    List<TextOverlay>? texts,
   }) =>
       Timeline(
         media: media ?? this.media,
         videoClips: videoClips ?? this.videoClips,
         audioClips: audioClips ?? this.audioClips,
+        texts: texts ?? this.texts,
       );
 
   Timeline addMedia(List<MediaItem> items) =>
@@ -249,6 +265,34 @@ class Timeline {
     return _replace(c.copyWith(speed: speed));
   }
 
+  Timeline setLook(String id, VideoLook look) {
+    final c = clipById(id);
+    if (c == null || !videoClips.any((v) => v.id == id)) return this;
+    return _replace(c.copyWith(look: look));
+  }
+
+  /// Adds the text, or replaces the one with the same id.
+  Timeline upsertText(TextOverlay t) {
+    final i = texts.indexWhere((x) => x.id == t.id);
+    final list = [...texts];
+    if (i >= 0) {
+      list[i] = t;
+    } else {
+      list.add(t);
+    }
+    return copyWith(texts: list);
+  }
+
+  Timeline removeText(String id) =>
+      copyWith(texts: texts.where((t) => t.id != id).toList());
+
+  TextOverlay? textById(String id) {
+    for (final t in texts) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
   Timeline setVolume(String id, double volume) {
     final c = clipById(id);
     if (c == null) return this;
@@ -292,6 +336,7 @@ class Timeline {
         'media': media.map((m) => m.toJson()).toList(),
         'videoClips': videoClips.map((c) => c.toJson()).toList(),
         'audioClips': audioClips.map((c) => c.toJson()).toList(),
+        'texts': texts.map((t) => t.toJson()).toList(),
       };
 
   factory Timeline.fromJson(Map<String, dynamic> j) => Timeline(
@@ -306,6 +351,10 @@ class Timeline {
         audioClips: [
           for (final c in (j['audioClips'] as List? ?? []))
             TrackClip.fromJson(c as Map<String, dynamic>)
+        ],
+        texts: [
+          for (final t in (j['texts'] as List? ?? []))
+            TextOverlay.fromJson(t as Map<String, dynamic>)
         ],
       );
 }

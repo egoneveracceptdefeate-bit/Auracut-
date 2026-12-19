@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/models/look.dart';
 import '../../core/models/timeline.dart';
 
 /// Holds the timeline being edited, selection, undo/redo and autosave.
@@ -32,6 +33,65 @@ class EditorController extends ChangeNotifier {
 
   String _newId() =>
       '${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}';
+
+  // Live (not yet saved) values shown in the preview while a slider moves.
+  final Map<String, VideoLook> _draftLooks = {};
+  TextOverlay? _draftText;
+
+  VideoLook lookFor(TrackClip clip) => _draftLooks[clip.id] ?? clip.look;
+
+  void setDraftLook(String id, VideoLook look) {
+    _draftLooks[id] = look;
+    notifyListeners();
+  }
+
+  void clearDraftLook(String id) {
+    if (_draftLooks.remove(id) != null) notifyListeners();
+  }
+
+  void commitLook(String id, VideoLook look) {
+    _draftLooks.remove(id);
+    _commit(_timeline.setLook(id, look));
+    notifyListeners();
+  }
+
+  TextOverlay? get draftText => _draftText;
+
+  void setDraftText(TextOverlay? t) {
+    _draftText = t;
+    notifyListeners();
+  }
+
+  /// Texts to show at [ms], using the draft in place of the saved version.
+  List<TextOverlay> textsAt(int ms) {
+    final out = <TextOverlay>[];
+    final draft = _draftText;
+    for (final t in _timeline.texts) {
+      final shown = (draft != null && draft.id == t.id) ? draft : t;
+      if (ms >= shown.startMs && ms < shown.endMs) out.add(shown);
+    }
+    if (draft != null &&
+        _timeline.textById(draft.id) == null &&
+        ms >= draft.startMs &&
+        ms < draft.endMs) {
+      out.add(draft);
+    }
+    return out;
+  }
+
+  void commitText(TextOverlay t) {
+    _draftText = null;
+    _commit(_timeline.upsertText(t));
+    notifyListeners();
+  }
+
+  void removeText(String id) {
+    _draftText = null;
+    _commit(_timeline.removeText(id));
+    notifyListeners();
+  }
+
+  String newId() => _newId();
 
   void select(String? id) {
     if (_selectedId == id) return;

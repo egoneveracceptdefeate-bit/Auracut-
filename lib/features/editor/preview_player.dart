@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -33,6 +34,20 @@ class PreviewPlayer extends ChangeNotifier {
 
   int get totalMs => editor.timeline.totalMs;
 
+  /// The video clip currently shown in the preview.
+  TrackClip? get currentClip {
+    final clips = editor.timeline.videoClips;
+    return (_clipIndex >= 0 && _clipIndex < clips.length)
+        ? clips[_clipIndex]
+        : null;
+  }
+
+  // Background audio (the audio track) is played by a second decoder.
+  VideoPlayerController? _audio;
+  String? _audioMediaId;
+  String? _audioClipId;
+  bool _audioBusy = false;
+
   void _onEditor() {
     if (identical(_lastTimeline, editor.timeline)) return;
     _lastTimeline = editor.timeline;
@@ -46,6 +61,7 @@ class PreviewPlayer extends ChangeNotifier {
     if (t.videoClips.isEmpty) {
       playheadMs = 0;
       await _release();
+      unawaited(_syncAudio(force: true));
       return;
     }
     playheadMs = ms.clamp(0, t.totalMs);
@@ -117,6 +133,71 @@ class PreviewPlayer extends ChangeNotifier {
       await c.pause();
     }
     if (!_disposed) notifyListeners();
+    unawaited(_syncAudio(force: true));
+  }
+
+  /// Keeps the audio-track player in step with the playhead.
+  Future<void> _syncAudio({bool force = false}) async {
+    if (_audioBusy || _disposed) return;
+    _audioBusy = true;
+    try {
+      final t = editor.timeline;
+      TrackClip? active;
+      for (final c in t.audioClips) {
+        if (playheadMs >= c.startMs && playheadMs < c.startMs + c.durationMs) {
+          active = c;
+          break;
+        }
+      }
+      final media = active == null ? null : t.mediaById(active.mediaId);
+      if (active == null || media == null) {
+        await _releaseAudio();
+        return;
+      }
+      var justLoaded = false;
+      if (_audio == null || _audioMediaId != media.id) {
+        await _releaseAudio();
+        final a = VideoPlayerController.file(File(media.path));
+        try {
+          await a.initialize();
+        } catch (_) {
+          await a.dispose();
+          return;
+        }
+        if (_disposed) {
+          await a.dispose();
+          return;
+        }
+        _audio = a;
+        _audioMediaId = media.id;
+        justLoaded = true;
+      }
+      final a = _audio!;
+      final target = active.sourceStartMs +
+          ((playheadMs - active.startMs) * active.speed).round();
+      final drift = (a.value.position.inMilliseconds - target).abs();
+      if (justLoaded || force || _audioClipId != active.id || drift > 300) {
+        await a.seekTo(Duration(milliseconds: target));
+      }
+      _audioClipId = active.id;
+      await a.setVolume(active.volume);
+      await a.setPlaybackSpeed(active.speed);
+      if (playing) {
+        if (!a.value.isPlaying) await a.play();
+      } else if (a.value.isPlaying) {
+        await a.pause();
+      }
+    } finally {
+      _audioBusy = false;
+    }
+  }
+
+  Future<void> _releaseAudio() async {
+    final a = _audio;
+    _audio = null;
+    _audioMediaId = null;
+    _audioClipId = null;
+    await a?.dispose();
   }
 
   void _onTick() {
@@ -138,6 +219,7 @@ class PreviewPlayer extends ChangeNotifier {
     if ((ms - playheadMs).abs() >= 16) {
       playheadMs = ms;
       notifyListeners();
+      unawaited(_syncAudio());
     }
   }
 
@@ -164,12 +246,14 @@ class PreviewPlayer extends ChangeNotifier {
     playing = true;
     await controller?.play();
     if (!_disposed) notifyListeners();
+    unawaited(_syncAudio(force: true));
   }
 
   Future<void> pause() async {
     playing = false;
     await controller?.pause();
     if (!_disposed) notifyListeners();
+    unawaited(_syncAudio());
   }
 
   Future<void> togglePlay() => playing ? pause() : play();
@@ -182,6 +266,8 @@ class PreviewPlayer extends ChangeNotifier {
     controller = null;
     c?.removeListener(_onTick);
     c?.dispose();
+    _audio?.dispose();
+    _audio = null;
     super.dispose();
   }
 }
