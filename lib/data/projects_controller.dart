@@ -54,6 +54,9 @@ class ProjectsController extends ChangeNotifier {
     return null;
   }
 
+  Future<void> markExported(String id) =>
+      _update(id, (p) => p.copyWith(exported: true));
+
   Directory mediaDirFor(String id) => _repository.mediaDir(id);
 
   /// Autosave target for the editor.

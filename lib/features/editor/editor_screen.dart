@@ -7,6 +7,7 @@ import '../../data/projects_controller.dart';
 import 'editor_controller.dart';
 import 'fullscreen_preview.dart';
 import 'media_bin_sheet.dart';
+import '../export/export_settings_screen.dart';
 import 'look_sheets.dart';
 import 'media_importer.dart';
 import 'preview_player.dart';
@@ -112,6 +113,27 @@ class _EditorScreenState extends State<EditorScreen> {
                   onPressed: _editor.canRedo ? _editor.redo : null,
                 ),
               ]),
+            ),
+            AnimatedBuilder(
+              animation: _editor,
+              builder: (_, __) => IconButton(
+                tooltip: 'Export',
+                icon: const Icon(Icons.ios_share_rounded),
+                onPressed: _editor.timeline.videoClips.isEmpty
+                    ? null
+                    : () async {
+                        await _player.pause();
+                        await _editor.flush();
+                        if (!context.mounted) return;
+                        Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => ExportSettingsScreen(
+                            projectId: widget.projectId,
+                            projectName: _title,
+                            timeline: _editor.timeline,
+                          ),
+                        ));
+                      },
+              ),
             ),
             IconButton(
               tooltip: 'Media',
