@@ -1,4 +1,6 @@
-/// Metadata for one editing project. The full timeline is added in Phase 3/4.
+import 'timeline.dart';
+
+/// One editing project: metadata plus its timeline.
 class Project {
   Project({
     required this.id,
@@ -8,6 +10,7 @@ class Project {
     this.durationMs = 0,
     this.thumbnailPath,
     this.exported = false,
+    this.timeline = Timeline.empty,
   });
 
   final String id;
@@ -19,6 +22,7 @@ class Project {
 
   /// A project that has never been exported is a draft.
   final bool exported;
+  final Timeline timeline;
 
   bool get isDraft => !exported;
 
@@ -28,6 +32,7 @@ class Project {
     int? durationMs,
     String? thumbnailPath,
     bool? exported,
+    Timeline? timeline,
   }) {
     return Project(
       id: id,
@@ -37,6 +42,7 @@ class Project {
       durationMs: durationMs ?? this.durationMs,
       thumbnailPath: thumbnailPath ?? this.thumbnailPath,
       exported: exported ?? this.exported,
+      timeline: timeline ?? this.timeline,
     );
   }
 
@@ -48,9 +54,11 @@ class Project {
         'durationMs': durationMs,
         'thumbnailPath': thumbnailPath,
         'exported': exported,
+        'timeline': timeline.toJson(),
       };
 
   factory Project.fromJson(Map<String, dynamic> json) {
+    final tl = json['timeline'];
     return Project(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -59,6 +67,7 @@ class Project {
       durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
       thumbnailPath: json['thumbnailPath'] as String?,
       exported: json['exported'] as bool? ?? false,
+      timeline: tl is Map<String, dynamic> ? Timeline.fromJson(tl) : Timeline.empty,
     );
   }
 }

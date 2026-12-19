@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/project.dart';
 import '../../core/theme.dart';
 import '../../data/projects_controller.dart';
+import '../editor/editor_screen.dart';
 
 Future<String?> _askName(BuildContext context,
     {required String title, String initial = '', required String confirm}) {
@@ -39,7 +40,16 @@ Future<void> createProjectFlow(BuildContext context) async {
   final name = await _askName(context, title: 'New project', confirm: 'Create');
   if (name == null) return;
   final project = await controller.create(name);
-  messenger.showSnackBar(SnackBar(content: Text('Created "${project.name}"')));
+  if (!context.mounted) {
+    messenger.showSnackBar(SnackBar(content: Text('Created "${project.name}"')));
+    return;
+  }
+  openEditor(context, project);
+}
+
+void openEditor(BuildContext context, Project project) {
+  Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => EditorScreen(projectId: project.id)));
 }
 
 Future<void> renameProjectFlow(BuildContext context, Project project) async {
@@ -116,10 +126,7 @@ class ProjectCard extends StatelessWidget {
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content: Text('The editor workspace arrives in the next build.')),
-          ),
+          onTap: () => openEditor(context, project),
           onLongPress: () => showProjectMenu(context, project),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

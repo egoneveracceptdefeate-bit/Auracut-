@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/premium.dart';
 import '../../core/theme.dart';
 
 /// Premium screen. Billing is intentionally disabled: no payment provider is
@@ -28,6 +29,10 @@ class PremiumScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          if (Entitlements.ownerUnlocked) ...[
+            const _OwnerBanner(),
+            const SizedBox(height: 16),
+          ],
           const _Plan(title: 'Free', items: _free, highlighted: false),
           const SizedBox(height: 16),
           const _Plan(title: 'Premium', items: _premium, highlighted: true),
@@ -87,6 +92,25 @@ class _Plan extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _OwnerBanner extends StatelessWidget {
+  const _OwnerBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AuraColors.accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Text(
+        'Owner build: all premium features are unlocked in this debug version. '
+        'Release builds unlock premium only with a verified subscription.',
       ),
     );
   }

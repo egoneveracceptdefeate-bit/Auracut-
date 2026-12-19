@@ -11,6 +11,9 @@ class ProjectRepository {
 
   File _file(String id) => File('${root.path}/$id/project.json');
 
+  /// Folder holding the imported media of a project.
+  Directory mediaDir(String id) => Directory('${root.path}/$id/media');
+
   Future<List<Project>> loadAll() async {
     if (!await root.exists()) return [];
     final projects = <Project>[];

@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/models/project.dart';
+import '../core/models/timeline.dart';
 import 'project_repository.dart';
 
 /// App-wide project state (Provider + ChangeNotifier).
@@ -42,6 +45,23 @@ class ProjectsController extends ChangeNotifier {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
     await _update(id, (p) => p.copyWith(name: trimmed));
+  }
+
+  Project? byId(String id) {
+    for (final p in _projects) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  Directory mediaDirFor(String id) => _repository.mediaDir(id);
+
+  /// Autosave target for the editor.
+  Future<void> saveTimeline(String id, Timeline timeline) {
+    return _update(
+      id,
+      (p) => p.copyWith(timeline: timeline, durationMs: timeline.totalMs),
+    );
   }
 
   Future<void> delete(String id) async {
