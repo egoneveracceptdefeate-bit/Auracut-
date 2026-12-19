@@ -48,6 +48,23 @@ jobs:
       - name: Build debug APK
         run: flutter build apk --debug
 
+      - name: Inspect Media3 API (only when the build fails)
+        if: failure()
+        run: |
+          set +e
+          mkdir -p /tmp/m3 && cd /tmp/m3
+          for a in transformer effect common; do
+            f=$(find ~/.gradle -name "media3-$a-1.8.0.aar" | head -1)
+            echo "== $a: $f"
+            [ -n "$f" ] && mkdir -p $a && unzip -qo "$f" classes.jar -d $a
+          done
+          CP=$(ls /tmp/m3/*/classes.jar | tr '\n' ':')
+          for c in androidx.media3.transformer.EditedMediaItemSequence 'androidx.media3.transformer.EditedMediaItemSequence$Builder' 'androidx.media3.transformer.EditedMediaItem$Builder' androidx.media3.transformer.Effects androidx.media3.effect.OverlayEffect androidx.media3.effect.BitmapOverlay androidx.media3.effect.TextureOverlay androidx.media3.effect.SpeedChangeEffect androidx.media3.common.audio.SpeedProvider androidx.media3.common.audio.SpeedChangingAudioProcessor androidx.media3.effect.FrameDropEffect androidx.media3.effect.SingleColorLut 'androidx.media3.effect.OverlaySettings$Builder'; do
+            echo "---- $c"; javap -cp "$CP" "$c" 2>&1 | head -40
+          done
+          echo "---- where is OverlaySettings"
+          for j in /tmp/m3/*/classes.jar; do unzip -l $j | grep -i "OverlaySettings\|SpeedChanging" ; done
+
       - uses: actions/upload-artifact@v4
         with:
           name: auracut-debug-apk
