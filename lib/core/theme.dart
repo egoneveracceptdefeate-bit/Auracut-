@@ -32,7 +32,7 @@ ThemeData buildAuraTheme() {
       elevation: 0,
       centerTitle: false,
     ),
-    cardTheme: CardTheme(
+    cardTheme: CardThemeData(
       color: AuraColors.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
@@ -41,7 +41,7 @@ ThemeData buildAuraTheme() {
         side: const BorderSide(color: AuraColors.border),
       ),
     ),
-    dialogTheme: DialogTheme(
+    dialogTheme: DialogThemeData(
       backgroundColor: AuraColors.surfaceHigh,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
