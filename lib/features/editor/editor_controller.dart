@@ -25,7 +25,7 @@ class EditorController extends ChangeNotifier {
 
   Timeline get timeline => _timeline;
   String? get selectedId => _selectedId;
-  Clip? get selectedClip =>
+  TrackClip? get selectedClip =>
       _selectedId == null ? null : _timeline.clipById(_selectedId!);
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;

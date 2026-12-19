@@ -42,7 +42,7 @@ class MediaImporter {
 
   /// Opens the system file picker for audio files.
   Future<ImportResult> pickAudio() async {
-    final result = await FilePicker.platform
+    final result = await FilePicker
         .pickFiles(type: FileType.audio, allowMultiple: true);
     final items = <MediaItem>[];
     final errors = <String>[];

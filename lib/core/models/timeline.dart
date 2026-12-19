@@ -48,8 +48,8 @@ class MediaItem {
 
 /// A segment of a media file placed on a track.
 /// Video clips are laid out one after another; audio clips use [startMs].
-class Clip {
-  const Clip({
+class TrackClip {
+  const TrackClip({
     required this.id,
     required this.mediaId,
     required this.sourceStartMs,
@@ -72,7 +72,7 @@ class Clip {
   /// Length on the timeline, after applying speed.
   int get durationMs => ((sourceEndMs - sourceStartMs) / speed).round();
 
-  Clip copyWith({
+  TrackClip copyWith({
     String? id,
     int? sourceStartMs,
     int? sourceEndMs,
@@ -80,7 +80,7 @@ class Clip {
     double? volume,
     int? startMs,
   }) =>
-      Clip(
+      TrackClip(
         id: id ?? this.id,
         mediaId: mediaId,
         sourceStartMs: sourceStartMs ?? this.sourceStartMs,
@@ -100,7 +100,7 @@ class Clip {
         'startMs': startMs,
       };
 
-  factory Clip.fromJson(Map<String, dynamic> j) => Clip(
+  factory TrackClip.fromJson(Map<String, dynamic> j) => TrackClip(
         id: j['id'] as String,
         mediaId: j['mediaId'] as String,
         sourceStartMs: (j['sourceStartMs'] as num).toInt(),
@@ -125,8 +125,8 @@ class Timeline {
   static const minClipMs = 100;
 
   final List<MediaItem> media;
-  final List<Clip> videoClips;
-  final List<Clip> audioClips;
+  final List<TrackClip> videoClips;
+  final List<TrackClip> audioClips;
 
   int get totalMs => videoClips.fold(0, (s, c) => s + c.durationMs);
 
@@ -159,7 +159,7 @@ class Timeline {
     return null;
   }
 
-  Clip? clipById(String id) {
+  TrackClip? clipById(String id) {
     for (final c in [...videoClips, ...audioClips]) {
       if (c.id == id) return c;
     }
@@ -170,8 +170,8 @@ class Timeline {
 
   Timeline copyWith({
     List<MediaItem>? media,
-    List<Clip>? videoClips,
-    List<Clip>? audioClips,
+    List<TrackClip>? videoClips,
+    List<TrackClip>? audioClips,
   }) =>
       Timeline(
         media: media ?? this.media,
@@ -185,7 +185,7 @@ class Timeline {
   /// Puts a whole media file on its track. Video is appended at the end;
   /// audio starts at the beginning of the timeline.
   Timeline addToTimeline(MediaItem item, String clipId) {
-    final clip = Clip(
+    final clip = TrackClip(
       id: clipId,
       mediaId: item.id,
       sourceStartMs: 0,
@@ -229,7 +229,7 @@ class Timeline {
     return this;
   }
 
-  bool _cutIsValid(Clip c, int cut) =>
+  bool _cutIsValid(TrackClip c, int cut) =>
       cut - c.sourceStartMs >= minClipMs && c.sourceEndMs - cut >= minClipMs;
 
   /// Changes the used part of a clip's source file.
@@ -281,7 +281,7 @@ class Timeline {
     return copyWith(videoClips: list);
   }
 
-  Timeline _replace(Clip clip) => copyWith(
+  Timeline _replace(TrackClip clip) => copyWith(
         videoClips:
             videoClips.map((c) => c.id == clip.id ? clip : c).toList(),
         audioClips:
@@ -301,11 +301,11 @@ class Timeline {
         ],
         videoClips: [
           for (final c in (j['videoClips'] as List? ?? []))
-            Clip.fromJson(c as Map<String, dynamic>)
+            TrackClip.fromJson(c as Map<String, dynamic>)
         ],
         audioClips: [
           for (final c in (j['audioClips'] as List? ?? []))
-            Clip.fromJson(c as Map<String, dynamic>)
+            TrackClip.fromJson(c as Map<String, dynamic>)
         ],
       );
 }
