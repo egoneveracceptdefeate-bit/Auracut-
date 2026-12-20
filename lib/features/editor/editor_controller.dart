@@ -186,6 +186,12 @@ class EditorController extends ChangeNotifier {
     _commit(_timeline.setVolume(id, volume));
   }
 
+  void setFadesSelected(int fadeInMs, int fadeOutMs) {
+    final id = _selectedId;
+    if (id == null) return;
+    _commit(_timeline.setFades(id, fadeInMs, fadeOutMs));
+  }
+
   void moveVideoClip(int oldIndex, int newIndex) =>
       _commit(_timeline.moveVideoClip(oldIndex, newIndex));
 

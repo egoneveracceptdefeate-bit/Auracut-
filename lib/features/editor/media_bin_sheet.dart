@@ -112,7 +112,7 @@ class _MediaTile extends StatelessWidget {
       subtitle: Text(details),
       onTap: () => showDialog<void>(
         context: context,
-        builder: (_) => _PreviewDialog(item: item),
+        builder: (_) => MediaPreviewDialog(item: item),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -155,16 +155,16 @@ class _MediaTile extends StatelessWidget {
   }
 }
 
-class _PreviewDialog extends StatefulWidget {
-  const _PreviewDialog({required this.item});
+class MediaPreviewDialog extends StatefulWidget {
+  const MediaPreviewDialog({super.key, required this.item});
 
   final MediaItem item;
 
   @override
-  State<_PreviewDialog> createState() => _PreviewDialogState();
+  State<MediaPreviewDialog> createState() => _PreviewDialogState();
 }
 
-class _PreviewDialogState extends State<_PreviewDialog> {
+class _PreviewDialogState extends State<MediaPreviewDialog> {
   late final VideoPlayerController _c =
       VideoPlayerController.file(File(widget.item.path));
   bool _ready = false;

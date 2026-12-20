@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/models/timeline.dart';
+import '../export/export_bridge.dart';
 
 class ImportResult {
   const ImportResult(this.items, this.errors);
@@ -52,6 +53,38 @@ class MediaImporter {
         continue;
       }
       await _ingest(path, f.name, MediaKind.audio, items, errors);
+    }
+    return ImportResult(items, errors);
+  }
+
+  /// Saves the audio of an imported video as a separate audio file.
+  Future<ImportResult> extractAudio(MediaItem video) async {
+    final items = <MediaItem>[];
+    final errors = <String>[];
+    final id = '${DateTime.now().microsecondsSinceEpoch}_${_counter++}';
+    final dest = File('${mediaDir.path}/$id.m4a');
+    await mediaDir.create(recursive: true);
+    final error = await ExportBridge.extractAudio(video.path, dest.path);
+    if (error != null) {
+      if (await dest.exists()) await dest.delete();
+      errors.add(error);
+      return ImportResult(items, errors);
+    }
+    final probe = VideoPlayerController.file(dest);
+    try {
+      await probe.initialize();
+      items.add(MediaItem(
+        id: id,
+        path: dest.path,
+        name: '${video.name} (audio)',
+        kind: MediaKind.audio,
+        durationMs: probe.value.duration.inMilliseconds,
+      ));
+    } catch (_) {
+      if (await dest.exists()) await dest.delete();
+      errors.add('The extracted audio could not be read.');
+    } finally {
+      await probe.dispose();
     }
     return ImportResult(items, errors);
   }

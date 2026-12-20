@@ -2,7 +2,11 @@ package com.auracut.auracut
 
 import android.content.Intent
 import android.media.MediaExtractor
+import android.media.MediaCodec
 import android.media.MediaFormat
+import android.media.MediaMuxer
+import java.nio.ByteBuffer
+import kotlin.concurrent.thread
 import android.net.Uri
 import android.view.WindowManager
 import androidx.media3.common.util.UnstableApi
@@ -57,6 +61,18 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "extractAudio" -> {
+                    val src = call.argument<String>("src")
+                    val dest = call.argument<String>("dest")
+                    if (src == null || dest == null) {
+                        result.error("bad_args", "Missing paths", null)
+                    } else {
+                        thread(name = "auracut-extract") {
+                            val error = extractAudio(src, dest)
+                            runOnUiThread { result.success(error) }
+                        }
+                    }
+                }
                 "cancel" -> {
                     exporter?.cancel()
                     result.success(null)
@@ -93,6 +109,55 @@ class MainActivity : FlutterActivity() {
             true
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /**
+     * Copies the first audio track of [src] into an .m4a file without
+     * re-encoding. Returns null on success or a message on failure.
+     */
+    private fun extractAudio(src: String, dest: String): String? {
+        val extractor = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        var started = false
+        try {
+            extractor.setDataSource(src)
+            var track = -1
+            for (i in 0 until extractor.trackCount) {
+                val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: continue
+                if (mime.startsWith("audio/")) {
+                    track = i
+                    break
+                }
+            }
+            if (track < 0) return "This video has no audio track."
+            extractor.selectTrack(track)
+            val m = MediaMuxer(dest, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = m
+            val outTrack = m.addTrack(extractor.getTrackFormat(track))
+            m.start()
+            started = true
+            val buffer = ByteBuffer.allocate(1 shl 20)
+            val info = MediaCodec.BufferInfo()
+            while (true) {
+                buffer.clear()
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                info.set(0, size, extractor.sampleTime, extractor.sampleFlags)
+                m.writeSampleData(outTrack, buffer, info)
+                extractor.advance()
+            }
+            return null
+        } catch (e: Exception) {
+            return "Could not extract audio: ${e.message ?: e.javaClass.simpleName}"
+        } finally {
+            try {
+                if (started) muxer?.stop()
+            } catch (e: Exception) {
+                // Ignore: nothing was written.
+            }
+            muxer?.release()
+            extractor.release()
         }
     }
 

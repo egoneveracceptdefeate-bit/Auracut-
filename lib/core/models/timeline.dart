@@ -60,6 +60,8 @@ class TrackClip {
     this.volume = 1.0,
     this.startMs = 0,
     this.look = VideoLook.none,
+    this.fadeInMs = 0,
+    this.fadeOutMs = 0,
   });
 
   final String id;
@@ -75,8 +77,25 @@ class TrackClip {
   /// Crop, rotation, flip and colour (video clips).
   final VideoLook look;
 
+  /// Volume ramps at the start and end of the clip (timeline time).
+  final int fadeInMs;
+  final int fadeOutMs;
+
   /// Length on the timeline, after applying speed.
   int get durationMs => ((sourceEndMs - sourceStartMs) / speed).round();
+
+  /// Volume multiplier (0..1) from the fades, [offsetMs] into the clip.
+  double fadeGainAt(int offsetMs) {
+    var g = 1.0;
+    if (fadeInMs > 0 && offsetMs < fadeInMs) g = offsetMs / fadeInMs;
+    if (fadeOutMs > 0) {
+      final remaining = durationMs - offsetMs;
+      if (remaining < fadeOutMs) g = min(g, remaining / fadeOutMs);
+    }
+    return g.clamp(0.0, 1.0);
+  }
+
+  bool get hasFades => fadeInMs > 0 || fadeOutMs > 0;
 
   TrackClip copyWith({
     String? id,
@@ -86,6 +105,8 @@ class TrackClip {
     double? volume,
     int? startMs,
     VideoLook? look,
+    int? fadeInMs,
+    int? fadeOutMs,
   }) =>
       TrackClip(
         id: id ?? this.id,
@@ -96,6 +117,8 @@ class TrackClip {
         volume: volume ?? this.volume,
         startMs: startMs ?? this.startMs,
         look: look ?? this.look,
+        fadeInMs: fadeInMs ?? this.fadeInMs,
+        fadeOutMs: fadeOutMs ?? this.fadeOutMs,
       );
 
   Map<String, dynamic> toJson() => {
@@ -107,6 +130,8 @@ class TrackClip {
         'volume': volume,
         'startMs': startMs,
         'look': look.toJson(),
+        'fadeInMs': fadeInMs,
+        'fadeOutMs': fadeOutMs,
       };
 
   factory TrackClip.fromJson(Map<String, dynamic> j) => TrackClip(
@@ -120,6 +145,8 @@ class TrackClip {
         look: j['look'] is Map<String, dynamic>
             ? VideoLook.fromJson(j['look'] as Map<String, dynamic>)
             : VideoLook.none,
+        fadeInMs: (j['fadeInMs'] as num?)?.toInt() ?? 0,
+        fadeOutMs: (j['fadeOutMs'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -263,6 +290,19 @@ class Timeline {
     final c = clipById(id);
     if (c == null || speed <= 0 || c.speed == speed) return this;
     return _replace(c.copyWith(speed: speed));
+  }
+
+  Timeline setFades(String id, int fadeInMs, int fadeOutMs) {
+    final c = clipById(id);
+    if (c == null) return this;
+    var fi = fadeInMs.clamp(0, c.durationMs);
+    var fo = fadeOutMs.clamp(0, c.durationMs);
+    if (fi + fo > c.durationMs) {
+      // Keep the one the user is not moving; shrink the other.
+      fo = c.durationMs - fi;
+    }
+    if (fi == c.fadeInMs && fo == c.fadeOutMs) return this;
+    return _replace(c.copyWith(fadeInMs: fi, fadeOutMs: fo));
   }
 
   Timeline setLook(String id, VideoLook look) {

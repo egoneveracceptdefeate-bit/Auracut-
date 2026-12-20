@@ -35,3 +35,4 @@ else
 fi
 
 echo "Patched $FILE"
+python3 tool/patch_release.py

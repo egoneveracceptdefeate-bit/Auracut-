@@ -81,6 +81,17 @@ class ExportBridge {
     return _channel.invokeMethod<void>('export', jsonEncode(job));
   }
 
+  /// Copies the audio track of [src] to [dest] (.m4a). Returns an error
+  /// message, or null on success.
+  static Future<String?> extractAudio(String src, String dest) async {
+    try {
+      return await _channel
+          .invokeMethod<String>('extractAudio', {'src': src, 'dest': dest});
+    } on PlatformException catch (e) {
+      return e.message ?? 'Could not extract audio.';
+    }
+  }
+
   static Future<void> cancel() => _channel.invokeMethod<void>('cancel');
 
   static Future<bool> open(String uri) async =>

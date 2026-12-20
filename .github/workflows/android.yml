@@ -48,6 +48,31 @@ jobs:
       - name: Build debug APK
         run: flutter build apk --debug
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auracut-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+      - name: Write signing key (only if secrets are configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload.jks\n' \
+              "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+            echo "Release will be signed with your key"
+          else
+            echo "No signing secrets: release APK uses the debug key (testing only)"
+          fi
+
+      - name: Build release APK
+        run: flutter build apk --release
+
       - name: Inspect Media3 API (only when the build fails)
         if: failure()
         run: |
@@ -67,6 +92,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: auracut-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: auracut-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error

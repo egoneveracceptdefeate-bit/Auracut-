@@ -239,6 +239,7 @@ class ExportManager(
             audio.add(0, change.first)
             effects.add(0, change.second)
         }
+        addFade(audio, c)
         return EditedMediaItem.Builder(item)
             .setEffects(Effects(audio, effects))
             .build()
@@ -254,10 +255,19 @@ class ExportManager(
             val change = Effects.createExperimentalSpeedChangingEffect(constantSpeed(speed))
             audio.add(0, change.first)
         }
+        addFade(audio, a)
         return EditedMediaItem.Builder(item)
             .setRemoveVideo(true)
             .setEffects(Effects(audio, emptyList<Effect>()))
             .build()
+    }
+
+    private fun addFade(audio: MutableList<AudioProcessor>, c: JSONObject) {
+        val fadeIn = c.optLong("fadeInMs", 0)
+        val fadeOut = c.optLong("fadeOutMs", 0)
+        if (fadeIn > 0 || fadeOut > 0) {
+            audio.add(FadeAudioProcessor(fadeIn, fadeOut, c.getLong("outDurationMs")))
+        }
     }
 
     private fun mediaItem(path: String, startMs: Long, endMs: Long): MediaItem {

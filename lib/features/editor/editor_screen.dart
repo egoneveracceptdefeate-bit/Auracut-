@@ -8,6 +8,7 @@ import 'editor_controller.dart';
 import 'fullscreen_preview.dart';
 import 'media_bin_sheet.dart';
 import '../export/export_settings_screen.dart';
+import 'audio_library_screen.dart';
 import 'look_sheets.dart';
 import 'media_importer.dart';
 import 'preview_player.dart';
@@ -77,6 +78,12 @@ class _EditorScreenState extends State<EditorScreen> {
     } finally {
       if (mounted) setState(() => _importing = false);
     }
+  }
+
+  void _openAudioLibrary() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => AudioLibraryScreen(editor: _editor, importer: _importer),
+    ));
   }
 
   void _openMediaBin() {
@@ -157,7 +164,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 editor: _editor,
                 player: _player,
                 onAddVideo: () => _import(_importer.pickVideos, place: true),
-                onAddAudio: () => _import(_importer.pickAudio, place: true),
+                onAddAudio: _openAudioLibrary,
                 toast: _toast,
               ),
             ],
@@ -459,6 +466,9 @@ class _ToolBar extends StatelessWidget {
     final clip = editor.selectedClip;
     if (clip == null) return;
     var value = clip.volume;
+    var fadeIn = clip.fadeInMs.toDouble();
+    var fadeOut = clip.fadeOutMs.toDouble();
+    final maxFade = (clip.durationMs / 2).clamp(100, 10000).toDouble();
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -474,6 +484,22 @@ class _ToolBar extends StatelessWidget {
                   value: value,
                   onChanged: (v) => setState(() => value = v),
                   onChangeEnd: (v) => editor.setVolumeSelected(v),
+                ),
+                Text('Fade in ${(fadeIn / 1000).toStringAsFixed(1)} s'),
+                Slider(
+                  value: fadeIn.clamp(0, maxFade),
+                  max: maxFade,
+                  onChanged: (v) => setState(() => fadeIn = v),
+                  onChangeEnd: (v) =>
+                      editor.setFadesSelected(v.round(), fadeOut.round()),
+                ),
+                Text('Fade out ${(fadeOut / 1000).toStringAsFixed(1)} s'),
+                Slider(
+                  value: fadeOut.clamp(0, maxFade),
+                  max: maxFade,
+                  onChanged: (v) => setState(() => fadeOut = v),
+                  onChangeEnd: (v) =>
+                      editor.setFadesSelected(fadeIn.round(), v.round()),
                 ),
               ],
             ),

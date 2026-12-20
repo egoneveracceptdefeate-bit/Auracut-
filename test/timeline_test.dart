@@ -25,6 +25,7 @@ Timeline base() =>
     Timeline.empty.addMedia([video, audio]).addToTimeline(video, 'c1');
 
 void main() {
+  fadeTests();
   test('adds video clip with full length', () {
     final t = base();
     expect(t.videoClips.single.durationMs, 10000);
@@ -142,5 +143,30 @@ void main() {
   test('owner unlock follows debug mode only', () {
     expect(Entitlements.ownerUnlocked, kDebugMode);
     expect(Entitlements.hasSubscription, isFalse);
+  });
+}
+
+void fadeTests() {
+  group('fades', () {
+    test('fade gain ramps in and out', () {
+      final t = base().setFades('c1', 2000, 1000);
+      final c = t.videoClips.single; // 10 s
+      expect(c.fadeGainAt(0), 0);
+      expect(c.fadeGainAt(1000), closeTo(0.5, 1e-9));
+      expect(c.fadeGainAt(5000), 1);
+      expect(c.fadeGainAt(9500), closeTo(0.5, 1e-9));
+      expect(c.fadeGainAt(10000), 0);
+    });
+
+    test('fades never exceed the clip and survive json', () {
+      var t = base().setFades('c1', 8000, 8000);
+      final c = t.videoClips.single;
+      expect(c.fadeInMs + c.fadeOutMs, lessThanOrEqualTo(c.durationMs));
+      t = base().setFades('c1', 500, 700);
+      final back = Timeline.fromJson(t.toJson()).videoClips.single;
+      expect(back.fadeInMs, 500);
+      expect(back.fadeOutMs, 700);
+      expect(back.hasFades, isTrue);
+    });
   });
 }

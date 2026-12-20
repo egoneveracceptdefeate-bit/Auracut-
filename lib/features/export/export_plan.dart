@@ -141,6 +141,9 @@ Map<String, dynamic>? buildExportJob({
       'endMs': c.sourceEndMs,
       'speed': c.speed,
       'volume': c.volume,
+      'fadeInMs': c.fadeInMs,
+      'fadeOutMs': c.fadeOutMs,
+      'outDurationMs': c.durationMs,
       'look': {
         'rotation': look.rotation,
         'flipH': look.flipH,
@@ -167,6 +170,7 @@ Map<String, dynamic>? buildExportJob({
       endMs = c.sourceStartMs + (available * c.speed).round();
     }
     if (endMs - c.sourceStartMs < Timeline.minClipMs) continue;
+    final outMs = ((endMs - c.sourceStartMs) / c.speed).round();
     audioClips.add({
       'path': m.path,
       'startMs': c.sourceStartMs,
@@ -174,6 +178,9 @@ Map<String, dynamic>? buildExportJob({
       'timelineStartMs': c.startMs,
       'speed': c.speed,
       'volume': c.volume,
+      'fadeInMs': c.fadeInMs,
+      'fadeOutMs': c.fadeOutMs > outMs ? outMs : c.fadeOutMs,
+      'outDurationMs': outMs,
     });
   }
 

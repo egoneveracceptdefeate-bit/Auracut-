@@ -42,6 +42,16 @@ class ProjectRepository {
     await tmp.rename(file.path);
   }
 
+  /// Total size of all project files on disk.
+  Future<int> sizeBytes() async {
+    if (!await root.exists()) return 0;
+    var total = 0;
+    await for (final e in root.list(recursive: true)) {
+      if (e is File) total += await e.length();
+    }
+    return total;
+  }
+
   Future<void> delete(String id) async {
     final dir = Directory('${root.path}/$id');
     if (await dir.exists()) await dir.delete(recursive: true);

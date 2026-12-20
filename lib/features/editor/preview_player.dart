@@ -180,7 +180,7 @@ class PreviewPlayer extends ChangeNotifier {
         await a.seekTo(Duration(milliseconds: target));
       }
       _audioClipId = active.id;
-      await a.setVolume(active.volume);
+      await a.setVolume(active.volume * active.fadeGainAt(playheadMs - active.startMs));
       await a.setPlaybackSpeed(active.speed);
       if (playing) {
         if (!a.value.isPlaying) await a.play();
@@ -216,6 +216,9 @@ class PreviewPlayer extends ChangeNotifier {
     final base = t.startOf(_clipIndex);
     final ms = (base + ((pos - clip.sourceStartMs) / clip.speed).round())
         .clamp(base, base + clip.durationMs);
+    if (clip.hasFades) {
+      c.setVolume(clip.volume * clip.fadeGainAt(ms - base));
+    }
     if ((ms - playheadMs).abs() >= 16) {
       playheadMs = ms;
       notifyListeners();
